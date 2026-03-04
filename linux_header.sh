@@ -25,7 +25,7 @@ echo -e "${CYAN}═════════════════════�
 echo ""
 
 # ── Check Python ──
-echo -e "${YELLOW}[1/5] Checking Python...${NC}"
+echo -e "${YELLOW}[1/6] Checking Python...${NC}"
 if command -v python3 &>/dev/null; then
     PY_VER=$(python3 --version)
     echo -e "  ${GREEN}Found: $PY_VER${NC}"
@@ -50,7 +50,7 @@ fi
 echo -e "  ${GREEN}tkinter: OK${NC}"
 
 # ── Extract payload ──
-echo -e "${YELLOW}[2/5] Extracting files to $INSTALL_DIR...${NC}"
+echo -e "${YELLOW}[2/6] Extracting files to $INSTALL_DIR...${NC}"
 mkdir -p "$INSTALL_DIR"
 
 ARCHIVE_START=$(awk '/^__PAYLOAD_BELOW__$/{print NR + 1; exit 0}' "$0")
@@ -60,7 +60,7 @@ FILE_COUNT=$(find "$INSTALL_DIR" -type f | wc -l)
 echo -e "  ${GREEN}Extracted $FILE_COUNT files${NC}"
 
 # ── Install Python dependencies ──
-echo -e "${YELLOW}[3/5] Installing Python dependencies...${NC}"
+echo -e "${YELLOW}[3/6] Installing Python dependencies...${NC}"
 cd "$INSTALL_DIR"
 
 if python3 -m venv venv 2>/dev/null; then
@@ -73,8 +73,37 @@ else
     echo -e "  ${GREEN}Dependencies installed (user)${NC}"
 fi
 
+# ── Install Git (if missing) ──
+echo -e "${YELLOW}[4/6] Checking Git...${NC}"
+if command -v git &>/dev/null; then
+    GIT_VER=$(git --version)
+    echo -e "  ${GREEN}Found: $GIT_VER${NC}"
+else
+    echo -e "  ${YELLOW}Git not found — installing automatically...${NC}"
+    INSTALLED=false
+    if command -v apt-get &>/dev/null; then
+        sudo apt-get install -y git 2>/dev/null && INSTALLED=true
+    elif command -v dnf &>/dev/null; then
+        sudo dnf install -y git 2>/dev/null && INSTALLED=true
+    elif command -v pacman &>/dev/null; then
+        sudo pacman -S --noconfirm git 2>/dev/null && INSTALLED=true
+    elif command -v zypper &>/dev/null; then
+        sudo zypper install -y git 2>/dev/null && INSTALLED=true
+    fi
+    if $INSTALLED && command -v git &>/dev/null; then
+        echo -e "  ${GREEN}Git installed successfully${NC}"
+    else
+        echo -e "  ${RED}WARNING: Could not auto-install Git.${NC}"
+        echo "  Please install it manually:"
+        echo "    Ubuntu/Debian: sudo apt install git"
+        echo "    Fedora:        sudo dnf install git"
+        echo "    Arch:          sudo pacman -S git"
+        echo "  Git is required to upload projects to GitHub."
+    fi
+fi
+
 # ── Create launcher script ──
-echo -e "${YELLOW}[4/5] Creating launcher...${NC}"
+echo -e "${YELLOW}[5/6] Creating launcher...${NC}"
 mkdir -p "$(dirname "$BIN_LINK")"
 
 printf '#!/usr/bin/env bash\nSCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"\ncd "$SCRIPT_DIR"\nif [ -d "venv" ]; then . venv/bin/activate; fi\npython3 app_gui_modern.py "$@"\n' > "$INSTALL_DIR/avex.sh"
@@ -84,7 +113,7 @@ ln -sf "$INSTALL_DIR/avex.sh" "$BIN_LINK" 2>/dev/null || true
 echo -e "  ${GREEN}Launcher: $BIN_LINK${NC}"
 
 # ── Create desktop entry ──
-echo -e "${YELLOW}[5/5] Creating desktop entry...${NC}"
+echo -e "${YELLOW}[6/6] Creating desktop entry...${NC}"
 mkdir -p "$(dirname "$DESKTOP_FILE")"
 
 printf "[Desktop Entry]\nName=Avex\nComment=Private Developer Assistant\nExec=%s/avex.sh\nIcon=%s/assets/icon.ico\nTerminal=false\nType=Application\nCategories=Development;Utility;\nStartupNotify=true\n" "$INSTALL_DIR" "$INSTALL_DIR" > "$DESKTOP_FILE"
